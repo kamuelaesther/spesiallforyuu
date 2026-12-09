@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Locked Surprise</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: radial-gradient(circle at top, #5b2434 0%, #2b1119 65%, #1c0b10 100%);
+      color: #f8ecee;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .box {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 480px;
+      background: rgba(45, 20, 28, 0.9);
+      border: 1px solid rgba(214, 173, 102, 0.35);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 18px 42px rgba(15, 4, 8, 0.45);
+      text-align: center;
+    }
+    .hidden { display: none; }
+    .pin-display {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 18px 0 10px;
+    }
+    .pin-dot {
+      width: 44px;
+      height: 52px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(214, 173, 102, 0.55);
+      background: #381721;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #f28fa3;
+    }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-width: 260px;
+      margin: 14px auto;
+    }
+    .key-btn {
+      padding: 14px 0;
+      border-radius: 14px;
+      background: #471d2a;
+      color: #f8ecee;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: 1px solid rgba(248, 236, 238, 0.16);
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .key-btn:hover { background: #5d2536; }
+    .key-btn:active { transform: scale(0.96); }
+    .error-msg {
+      min-height: 1.3rem;
+      color: #fda4af;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .hint-text {
+      font-size: 0.82rem;
+      color: #d8bcc3;
+      margin-top: 8px;
+    }
+    .envelope {
+      margin: 22px auto;
+      width: 240px;
+      height: 150px;
+      background: linear-gradient(145deg, #962c42, #661b2b);
+      border: 1px solid rgba(214, 173, 102, 0.45);
+      border-radius: 12px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: #fff6f7;
+      box-shadow: 0 12px 26px rgba(20, 6, 11, 0.35);
+      transition: transform 0.25s ease;
+    }
+    .envelope:hover { transform: scale(1.03); }
+    .seal {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #dfb872;
+      color: #2b1118;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      font-size: 0.82rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    .slide-title {
+      font-size: 1.5rem;
+      margin-bottom: 10px;
+      color: #fde8ed;
+      letter-spacing: 0.4px;
+    }
+    .intro-note {
+      font-size: 0.9rem;
+      color: #e4c5cc;
+      font-style: italic;
+      margin-bottom: 12px;
+    }
+    .letter {
+      text-align: left;
+      background: #381721;
+      border: 1px solid rgba(214, 173, 102, 0.3);
+      border-radius: 14px;
+      padding: 16px;
+      line-height: 1.65;
+      font-size: 0.95rem;
+      color: #f6eaed;
+      margin: 14px 0;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 14px 0;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .media-card {
+      background: #381721;
+      border: 1px solid rgba(248, 236, 238, 0.16);
+      padding: 8px 8px 12px;
+      border-radius: 8px;
+      box-shadow: 0 8px 18px rgba(15, 4, 8, 0.3);
+      font-size: 0.8rem;
+      color: #f2dfe4;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .media-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(214, 173, 102, 0.65);
+    }
+    .media-card img,
+    .media-card video {
+      width: 100%;
+      height: 118px;
+      object-fit: cover;
+      border-radius: 5px;
+      margin-bottom: 6px;
+      background: #4d202e;
+      display: block;
+    }
+    .media-card video {
+      pointer-events: none;
+    }
+    .next-cue {
+      margin-top: 12px;
+      font-size: 0.84rem;
+      color: #e8c27d;
+      font-weight: 600;
+    }
+    .nav-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .action-btn {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #b83750, #822236);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .action-btn.secondary {
+      background: #471d2a;
+      color: #f2dfe4;
+      border: 1px solid rgba(248, 236, 238, 0.18);
+    }
+
+    /* === MODAL POP-UP FOTO & VIDEO === */
+    .popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 4, 7, 0.86);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .popup-overlay.hidden {
+      display: none;
+    }
+    .popup-dialog {
+      position: relative;
+      background: #2b1119;
+      border: 1px solid rgba(214, 173, 102, 0.45);
+      border-radius: 16px;
+      padding: 14px;
+      max-width: 92vw;
+      max-height: 90vh;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .popup-close {
+      position: absolute;
+      top: -12px;
+      right: -12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(214, 173, 102, 0.6);
+      background: #822236;
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    }
+    #popup-media-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      max-width: 100%;
+      max-height: 78vh;
+    }
+    #popup-media-container img,
+    #popup-media-container video {
+      max-width: 88vw;
+      max-height: 76vh;
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+      object-fit: contain;
+      background: #16080d;
+    }
+    #popup-caption {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: #f5e4e8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Layar 0: Kode PIN -->
+  <div class="box" id="layar-pin">
+    <p style="letter-spacing: 2px; font-size: 0.78rem; font-weight: 700; color: #dfb872;">SECRET ACCESS</p>
+    <h1 class="slide-title" style="margin-top: 6px;">Masukkan Kode PIN</h1>
+    <p style="font-size: 0.9rem; color: #e6cbd1;">buka buka buka.</p>
+
+    <div class="pin-display" id="pin-slots">
+      <div class="pin-dot">•</div>
+      <div class="pin-dot">•</div>
+      <div class="pin-dot">•</div>
+      <div class="pin-dot">•</div>
+    </div>
+
+    <div class="error-msg" id="pesan-error"></div>
+
+    <div class="keypad">
+      <button class="key-btn" onclick="tekanAngka('1')">1</button>
+      <button class="key-btn" onclick="tekanAngka('2')">2</button>
+      <button class="key-btn" onclick="tekanAngka('3')">3</button>
+      <button class="key-btn" onclick="tekanAngka('4')">4</button>
+      <button class="key-btn" onclick="tekanAngka('5')">5</button>
+      <button class="key-btn" onclick="tekanAngka('6')">6</button>
+      <button class="key-btn" onclick="tekanAngka('7')">7</button>
+      <button class="key-btn" onclick="tekanAngka('8')">8</button>
+      <button class="key-btn" onclick="tekanAngka('9')">9</button>
+      <button class="key-btn" onclick="hapusAngka()">⌫</button>
+      <button class="key-btn" onclick="tekanAngka('0')">0</button>
+      <button class="key-btn" onclick="cekPin()">OK</button>
+    </div>
+
+    <p class="hint-text">Clue: 4 digit tanggal spesial</p>
+  </div>
+
+  <!-- Layar 1: Amplop -->
+  <div class="box hidden" id="layar-amplop">
+    <p style="letter-spacing: 2px; font-size: 0.8rem; font-weight: 700; color: #dfb872;">YOU GOT A MAIL!</p>
+    <div class="envelope" onclick="bukaSurat()">
+      <div class="seal">OPEN</div>
+    </div>
+    <p style="font-size: 0.9rem; color: #e6cbd1;">KLIK CEPATTTT</p>
+  </div>
+
+  <!-- Layar 2: Slide Bertahap -->
+  <div class="box hidden" id="layar-slide">
+    <div id="konten-slide"></div>
+    <p class="next-cue" id="kata-pengantar-next"></p>
+    <div class="nav-row">
+      <button class="action-btn secondary" onclick="gantiSlide(-1)">Back</button>
+      <button class="action-btn" id="btn-next" onclick="gantiSlide(1)">Next</button>
+    </div>
+  </div>
+
+  <!-- Modal Pop-Up Foto & Video -->
+  <div class="popup-overlay hidden" id="media-popup" onclick="tutupPopupJikaLuar(event)">
+    <div class="popup-dialog">
+      <button class="popup-close" onclick="tutupPopup()" aria-label="Tutup">×</button>
+      <div id="popup-media-container"></div>
+      <div id="popup-caption"></div>
+    </div>
+  </div>
+
+  <script>
+    // === PENGATURAN KODE PIN & UCAPAN ===
+    const KODE_RAHASIA = "1012";
+    const nama = "Bibubb🤍🤍";
+
+    const slides = [
+      {
+        html: `
+          <div style="font-size: 2.5rem;">🎂</div>
+          <h1 class="slide-title">Happy Birthday, ${nama}!</h1>
+          <p class="intro-note">Karna ini tu hari spesial yu jadi aku juga mau kasi ucapan yang spesial AHHAHAAH -calon programer.</p>
+          <p>OKEHH tarik napas dulu, senyum dikit senyum lebar juga bowleh mwehehe, abis tu buka satu per satuu.</p>
+        `,
+        pengantarNext: "ARE YOU READY? ready ga ready harus ready MWEHEHE"
+      },
+      {
+        html: `
+          <h2 class="slide-title">Dear ${nama},</h2>
+          <p class="intro-note">Bagian ini isinya unek-unek dan doa paling tulus buat kamu BERCYANDAHHH.</p>
+          <div class="letter">
+            <p>HAPPY BIRTHDAY MY LOPPP!!! muahh cie elahh kiuww EHEHEHEH</p>
+            <br>
+            <p>Akyuhh berdoaa semoga hari harimu selalu penuh dengan tawa, sukacita, kesehatan dan hal-hal baik yang kamu harapkan.</p>
+            <br>
+            <p>Aku sangat sangat senang, bahagia, dan bersyukur banget berkat adanya kamu dihidup aku ANJAY SLEBEW hastag kei2026 WKWKWKWK</p>
+            <br>
+            <p>Terima kasih karnaa yuu suda mau bertahan sampai detik ini dengan segala rintangan yang kamu hadapi dikehidupanmu. Terima kasih juga karena kamu selalu menjadi bagian cerita yang menyenangkan dihidup akuuu JZDBFUJGDUFJBVKJDFGDF. Tetap semangat yahh cintakuhhhhhhhhh</p>
+            <br>
+            <p>LOVE YOU SO MUCHHHHHH MUAHHHHHH🤍🤍</p>
+            <p>make a wish dulu sebelum lanjut ke halaman berikutnya.</p>
+          </div>
+        `,
+        pengantarNext: "abis ni apa yakk????"
+      },
+      {
+        html: `
+          <h2 class="slide-title">BUWAHAAHHAHAA</h2>
+          <p class="intro-note">Klik foto atau videonya buat lihat ukuran aslinya.</p>
+          <div class="media-grid">
+            <div class="media-card" onclick="bukaPopupFoto('foto8.jpeg', '02/02/2026')">
+              <img src="foto8.jpeg" alt="Foto 1" />
+              <div>02/02/2026</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupFoto('foto9.jpeg', 'kapan kita photobox lagi??')">
+              <img src="foto9.jpeg" alt="Foto 2" />
+              <div>kapan kita photobox lagi??</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupFoto('foto5.jpeg', 'nyenyaknyoo')">
+              <img src="foto5.jpeg" alt="Foto 3" />
+              <div>nyenyaknyoo</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupFoto('foto2.jpeg', 'semoga next year bisa')">
+              <img src="foto2.jpeg" alt="Foto 4" />
+              <div>semoga next year bisa</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupVideo('vid1.mp4', 'p jadi Afgan')">
+              <video autoplay muted loop playsinline preload="auto">
+                <source src="vid1.mp4" type="video/mp4" />
+              </video>
+              <div>p jadi Afgan</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupVideo('vid2.mp4', 'sleeping beauty')">
+              <video autoplay muted loop playsinline preload="auto">
+                <source src="vid2.mp4" type="video/mp4" />
+              </video>
+              <div>sleeping beauty</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupVideo('vid3.mp4', 'LOPYUU')">
+              <video autoplay muted loop playsinline preload="auto">
+                <source src="vid3.mp4" type="video/mp4" />
+              </video>
+              <div>LOPYUU</div>
+            </div>
+            <div class="media-card" onclick="bukaPopupVideo('vid4.mp4', 'syabull')">
+              <video autoplay muted loop playsinline preload="auto">
+                <source src="vid4.mp4" type="video/mp4" />
+              </video>
+              <div>syabull</div>
+            </div>
+          </div>
+        `,
+        pengantarNext: "ada lagii sebelum lastttt"
+      },
+      {
+        html: `
+          <div style="font-size: 2.5rem;">✨</div>
+          <h2 class="slide-title">Make a Wish!</h2>
+          <p class="intro-note">buat nyimpen harapan terbaik bibub di umur bibub yang baru.</p>
+          <p>bibub pejamkan mata sebentar, terusss simpan harapan bibubb, semoga tahun ini membawa banyak kabar baik untuk bibubb.</p>
+        `,
+        pengantarNext: "Happy birthday once again, jangan lupa bahagia terus ya MY LOPP MY BIBUBB, one and only LUVVV!! 🎉"
+      }
+    ];
+
+    let pinInput = "";
+    let indexSlide = 0;
+
+    // === POP-UP FOTO & VIDEO ===
+    function bukaPopupFoto(src, caption) {
+      const container = document.getElementById("popup-media-container");
+      container.innerHTML = `<img src="${src}" alt="${caption}" />`;
+      document.getElementById("popup-caption").textContent = caption;
+      document.getElementById("media-popup").classList.remove("hidden");
+    }
+
+    function bukaPopupVideo(src, caption) {
+      const container = document.getElementById("popup-media-container");
+      container.innerHTML = `
+        <video controls autoplay loop playsinline>
+          <source src="${src}" type="video/mp4" />
+        </video>
+      `;
+      document.getElementById("popup-caption").textContent = caption;
+      document.getElementById("media-popup").classList.remove("hidden");
+    }
+
+    function tutupPopup() {
+      const container = document.getElementById("popup-media-container");
+      const popVideo = container.querySelector("video");
+      if (popVideo) {
+        popVideo.pause();
+      }
+      container.innerHTML = "";
+      document.getElementById("media-popup").classList.add("hidden");
+    }
+
+    function tutupPopupJikaLuar(event) {
+      if (event.target.id === "media-popup") {
+        tutupPopup();
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !document.getElementById("media-popup").classList.contains("hidden")) {
+        tutupPopup();
+      }
+    });
+
+    // === EFEK KONFETI ===
+    const confettiCanvas = document.getElementById("confetti-canvas");
+    const cctx = confettiCanvas.getContext("2d");
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function resizeConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeConfettiCanvas);
+    resizeConfettiCanvas();
+
+    function luncurkanKonfeti() {
+      const warna = ["#dfb872", "#f472b6", "#fb7185", "#fde68a", "#c084fc", "#60a5fa"];
+      confettiPieces = [];
+      for (let i = 0; i < 130; i++) {
+        confettiPieces.push({
+          x: Math.random() * confettiCanvas.width,
+          y: Math.random() * -confettiCanvas.height * 0.6,
+          w: Math.random() * 8 + 5,
+          h: Math.random() * 5 + 4,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: Math.random() * 3 + 2.2,
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * 0.2,
+          color: warna[Math.floor(Math.random() * warna.length)]
+        });
+      }
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+      function gambarKonfeti() {
+        cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let masihAda = false;
+
+        confettiPieces.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.angle += p.vAngle;
+
+          if (p.y < confettiCanvas.height + 20) {
+            masihAda = true;
+          }
+
+          cctx.save();
+          cctx.translate(p.x, p.y);
+          cctx.rotate(p.angle);
+          cctx.fillStyle = p.color;
+          cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          cctx.restore();
+        });
+
+        if (masihAda) {
+          confettiAnimId = requestAnimationFrame(gambarKonfeti);
+        } else {
+          cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+
+      gambarKonfeti();
+    }
+
+    function aktifkanVideoGaleri() {
+      const videos = document.querySelectorAll("#konten-slide video");
+      videos.forEach((v) => {
+        v.muted = true;
+        v.loop = true;
+        const promisePlay = v.play();
+        if (promisePlay && typeof promisePlay.catch === "function") {
+          promisePlay.catch(() => {});
+        }
+      });
+    }
+
+    function perbaruiTampilanPin() {
+      const dots = document.querySelectorAll(".pin-dot");
+      dots.forEach((dot, i) => {
+        dot.textContent = pinInput[i] ? pinInput[i] : "•";
+      });
+      document.getElementById("pesan-error").textContent = "";
+    }
+
+    function tekanAngka(digit) {
+      if (pinInput.length < KODE_RAHASIA.length) {
+        pinInput += digit;
+        perbaruiTampilanPin();
+        if (pinInput.length === KODE_RAHASIA.length) {
+          cekPin();
+        }
+      }
+    }
+
+    function hapusAngka() {
+      pinInput = pinInput.slice(0, -1);
+      perbaruiTampilanPin();
+    }
+
+    function cekPin() {
+      if (pinInput === KODE_RAHASIA) {
+        document.getElementById("layar-pin").classList.add("hidden");
+        document.getElementById("layar-amplop").classList.remove("hidden");
+      } else {
+        document.getElementById("pesan-error").textContent = "Kode PIN belum tepat, coba lagi ya!";
+        pinInput = "";
+        setTimeout(() => {
+          const dots = document.querySelectorAll(".pin-dot");
+          dots.forEach((dot) => (dot.textContent = "•"));
+        }, 350);
+      }
+    }
+
+    function bukaSurat() {
+      document.getElementById("layar-amplop").classList.add("hidden");
+      document.getElementById("layar-slide").classList.remove("hidden");
+      renderSlide(false);
+    }
+
+    function kembaliKeAwalPin() {
+      pinInput = "";
+      indexSlide = 0;
+      perbaruiTampilanPin();
+      document.getElementById("layar-slide").classList.add("hidden");
+      document.getElementById("layar-amplop").classList.add("hidden");
+      document.getElementById("layar-pin").classList.remove("hidden");
+    }
+
+    function renderSlide(dariTombolNext = false) {
+      const slideAktif = slides[indexSlide];
+      document.getElementById("konten-slide").innerHTML = slideAktif.html;
+      document.getElementById("kata-pengantar-next").textContent = slideAktif.pengantarNext;
+
+      const btnNext = document.getElementById("btn-next");
+      if (indexSlide === slides.length - 1) {
+        btnNext.textContent = "Selesai";
+      } else {
+        btnNext.textContent = "Next";
+      }
+
+      if (indexSlide === 2) {
+        aktifkanVideoGaleri();
+        if (dariTombolNext) {
+          luncurkanKonfeti();
+        }
+      }
+    }
+
+    function gantiSlide(arah) {
+      if (arah > 0 && indexSlide === slides.length - 1) {
+        kembaliKeAwalPin();
+        return;
+      }
+
+      const slideLama = indexSlide;
+      indexSlide += arah;
+      if (indexSlide < 0) indexSlide = 0;
+      if (indexSlide >= slides.length) indexSlide = slides.length - 1;
+      const majuKeGaleri = arah > 0 && slideLama !== 2 && indexSlide === 2;
+      renderSlide(majuKeGaleri);
+    }
+  </script>
+</body>
+</html>
